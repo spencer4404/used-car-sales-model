@@ -16,7 +16,9 @@ import joblib
 
 # %%
 # Download latest version
+import kagglehub
 path = kagglehub.dataset_download("austinreese/craigslist-carstrucks-data")
+print(path)
 
 # %%
 # read the dataframe
