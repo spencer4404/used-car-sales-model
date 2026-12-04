@@ -1,57 +1,103 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1a12">
+  <title>CarPrices — Used-car price estimator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600;1,9..144,700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <title>Spencer's Car Price Estimator</title>
 </head>
 
 <body>
-  <div class="container">
-    <h1>Welcome to Spencer's Used Car Price Estimator!</h1>
-    <p class="subtitle">Enter your vehicle details to estimate market price</p>
+  <header class="site-header">
+    <a class="back-link" href="https://siannantuono.com">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      siannantuono.com
+    </a>
+  </header>
 
-    <form id="predict-form">
-      <label>Model Year:</label>
-      <input type="number" id="year" required>
+  <main class="page">
+    <section class="intro">
+      <h1>Car<em>Prices</em></h1>
+      <p class="tagline">Used-car price estimator</p>
+      <p class="lede">Enter your vehicle's details to get an estimated market price.</p>
+    </section>
 
-      <label>Odometer (miles):</label>
-      <input type="number" id="odometer" required>
+    <div class="window">
+      <p class="window-title">Price estimator</p>
 
-      <label>Manufacturer:</label>
-      <input type="text" id="manufacturer" required>
+      <form id="predict-form">
+        <div class="field">
+          <label for="year">Model year</label>
+          <input type="number" id="year" inputmode="numeric" min="1900" max="2100" placeholder="2018" required>
+        </div>
 
-      <label>Model:</label>
-      <input type="text" id="model" required>
+        <div class="field">
+          <label for="odometer">Odometer (miles)</label>
+          <input type="number" id="odometer" inputmode="numeric" min="0" placeholder="62,000" required>
+        </div>
 
-      <label>Trim (leave blank if unknown):</label>
-      <input type="text" id="trim">
+        <div class="field">
+          <label for="manufacturer">Make</label>
+          <input type="text" id="manufacturer" placeholder="Toyota" autocomplete="off" required>
+        </div>
 
-      <label>Condition:</label>
-      <select type='text' id="condition"></select>
-      
-      <label>Drive:</label>
-      <select type='text' id="drive"></select>
-      
-      <label>State:</label>
-      <select type='text' id="state"></select>
-      
-      <label>Color:</label>
-      <select type='text' id="color"></select>
-      
-      <label>Vehicle Type:</label>
-      <select type='text' id="type"></select>
-      
-      <label>Fuel Type:</label>
-      <select type='text' id="fuel"></select>
-      
-      <button type="submit" class="full">Predict Price</button>
-    </form>
+        <div class="field">
+          <label for="model">Model</label>
+          <input type="text" id="model" placeholder="Camry" autocomplete="off" required>
+        </div>
 
-    <h2 id="result"></h2>
-    <p class="subtitle2">Input data may be collected for model improvement</p>
-  </div>
-  
+        <div class="field full">
+          <label for="trim">Trim <span class="optional">optional</span></label>
+          <input type="text" id="trim" placeholder="Leave blank if unknown" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="condition">Condition</label>
+          <select id="condition"></select>
+        </div>
+
+        <div class="field">
+          <label for="drive">Drive</label>
+          <select id="drive"></select>
+        </div>
+
+        <div class="field">
+          <label for="state">State</label>
+          <select id="state"></select>
+        </div>
+
+        <div class="field">
+          <label for="color">Color</label>
+          <select id="color"></select>
+        </div>
+
+        <div class="field">
+          <label for="type">Vehicle type</label>
+          <select id="type"></select>
+        </div>
+
+        <div class="field">
+          <label for="fuel">Fuel type</label>
+          <select id="fuel"></select>
+        </div>
+
+        <div class="result full" aria-live="polite">
+          <span>Estimated price</span>
+          <strong id="result">&mdash;</strong>
+        </div>
+        <p id="status" class="status full" role="status"></p>
+
+        <button type="submit" class="btn full">Predict price</button>
+      </form>
+    </div>
+
+    <p class="footnote">Input data may be collected for model improvement.</p>
+  </main>
+
   <script src="app.js"></script>
   <script>
     (function () {

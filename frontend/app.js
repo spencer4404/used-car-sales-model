@@ -1,5 +1,6 @@
 const form = document.getElementById("predict-form");
 const result = document.getElementById("result");
+const statusMsg = document.getElementById("status");
 const submitBtn = form.querySelector('button[type="submit"]');
 
 let isSubmitting = false;
@@ -7,6 +8,7 @@ let thinkingTimer;
 
 function startThinkingAnimation() {
   let dots = 1;
+  statusMsg.textContent = "";
   result.textContent = "Thinking.";
   result.classList.add("loading");
 
@@ -102,9 +104,12 @@ form.addEventListener("submit", async (e) => {
     });
 
     const data = await res.json();
-    result.textContent = `Estimated Price: $${data.predicted_price.toFixed(0)}`;
+    const price = Math.round(data.predicted_price);
+    if (!Number.isFinite(price)) throw new Error("Bad response");
+    result.textContent = `$${price.toLocaleString("en-US")}`;
   } catch (error) {
-    result.textContent = "Something went wrong. Please try again.";
+    result.textContent = "—";
+    statusMsg.textContent = "Something went wrong. Please try again.";
   } finally {
     stopThinkingAnimation();
     isSubmitting = false;
