@@ -18,6 +18,7 @@
   --surface: rgba(185, 208, 174, 0.05);
   --surface-raise: rgba(185, 208, 174, 0.09);
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --error: #e8907c;
 }
 
 * { box-sizing: border-box; }
@@ -133,7 +134,7 @@ form {
 
 .full { grid-column: 1 / -1; }
 
-.field { display: grid; gap: 6px; }
+.field { display: grid; gap: 6px; align-content: start; }
 
 label {
   font-size: 0.78rem;
@@ -172,6 +173,38 @@ input:focus, select:focus {
   background-color: var(--surface-raise);
   box-shadow: 0 0 0 3px rgba(201, 168, 124, 0.18);
 }
+
+/* inline field errors (e.g. model year out of range) */
+input[aria-invalid="true"],
+input[aria-invalid="true"]:hover,
+input[aria-invalid="true"]:focus {
+  border-color: var(--error);
+  background-color: rgba(232, 144, 124, 0.08);
+  box-shadow: 0 0 0 3px rgba(232, 144, 124, 0.18);
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--error);
+}
+.field-error::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--error);
+  color: var(--forest-950);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.field-error[hidden] { display: none; }
 
 /* hide number spinners */
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }

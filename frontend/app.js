@@ -72,7 +72,36 @@ Object.entries(DROPDOWNS).forEach(([id,values]) => {
 });
 
 // the model covers model years 2000 and newer
-document.getElementById("year").max = currentYear + 1;
+const MIN_YEAR = 2000;
+const MAX_YEAR = currentYear + 1;
+const yearInput = document.getElementById("year");
+const yearError = document.getElementById("year-error");
+yearInput.min = MIN_YEAR;
+yearInput.max = MAX_YEAR;
+
+function yearProblem(submitting = false) {
+  const raw = yearInput.value.trim();
+  if (!raw || (raw.length < 4 && !submitting)) return "";   // empty or still typing
+  const y = Number(raw);
+  if (y < MIN_YEAR) return `Too old — must be ${MIN_YEAR} or newer.`;
+  if (y > MAX_YEAR) return `Too new — latest is ${MAX_YEAR}.`;
+  return "";
+}
+
+function showYearProblem(submitting = false) {
+  const msg = yearProblem(submitting === true);
+  yearInput.setCustomValidity(msg);        // blocks submit while the year is out of range
+  yearInput.setAttribute("aria-invalid", msg ? "true" : "false");
+  yearError.textContent = msg;
+  yearError.hidden = !msg;
+  return msg;
+}
+
+yearInput.addEventListener("input", showYearProblem);
+// show our inline message instead of the browser's tooltip when submit is blocked
+yearInput.addEventListener("invalid", (e) => {
+  if (showYearProblem(true)) e.preventDefault();
+});
 
 
 form.addEventListener("submit", async (e) => {
