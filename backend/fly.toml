@@ -17,6 +17,6 @@ primary_region = 'iad'
   processes = ['app']
 
 [[vm]]
-  memory = '1gb'
+  # v2 API peaks ~200 MB RSS (measured 2026-12-04); the 2 GB was for v1's 139 MB random forest
+  memory = '512mb'
   cpus = 1
-  memory_mb = 2048

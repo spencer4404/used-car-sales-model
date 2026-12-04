@@ -2,7 +2,6 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Optional
 
 import joblib
 import numpy as np
@@ -56,10 +55,8 @@ class CarInput(BaseModel):
     drive: str = ""
     type: str = ""
     paint_color: str = ""
-    state: str = ""
-    # no longer model features; accepted so older clients keep working, logged if sent
-    lat: Optional[float] = None
-    long: Optional[float] = None
+    state: str = ""    # location signal for the model (replaces v1's lat/long)
+    # unknown fields (e.g. lat/long from the v1 frontend) are ignored by pydantic
 
 
 # prediction function
@@ -91,9 +88,9 @@ def predict(car: CarInput):
                 """
                 INSERT INTO user_input_data(
                     age, manufacturer, model, trim, condition, fuel,
-                    odometer, drive, vehicle_type, color, state, lat, long
+                    odometer, drive, vehicle_type, color, state
                 )
-                VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id;
                 """, (
                     car.age,
@@ -106,9 +103,7 @@ def predict(car: CarInput):
                     car.drive,
                     car.type,
                     car.paint_color,
-                    car.state,
-                    car.lat,
-                    car.long
+                    car.state
                 )
             )
 

@@ -6,8 +6,8 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
 ## Layout
 
 - `frontend/` — **the deployed UI** (Vercel; `vercel.json` routes `/` → `frontend/index.html`). Plain HTML/CSS/JS, no build step.
-- `docs/` — stale copy of an older frontend (GitHub Pages era). Not deployed; don't edit unless asked.
-- `index.html` (root) — legacy redirect to the old Vercel URL. Not used by the current deploy.
+- `index.html` (root) — redirect to carprices.siannantuono.com. Not used by Vercel, but GitHub Pages is still enabled on
+  this repo and serves it at spencer4404.github.io/used-car-sales-model, so old links keep working. Keep it.
 - `backend/api.py` — FastAPI app: `POST /predict`, `GET /health`. Loads `modelv2.joblib` + `modelv2.json`, logs every
   request + prediction to Postgres when `DATABASE_URL` is set.
 - `backend/features.py` — the single place raw text becomes model inputs (make aliases, model/trim split, `f-150`→`f150`,
@@ -16,8 +16,9 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
 - `backend/car_price_model.py` — V2 training script (`# %%` cells, also runnable as a script). Writes
   `backend/modelv2.joblib` (gitignored) + `backend/modelv2.json` (committed: features, smear, version, metrics).
 - `backend/db/create_tables.sql` — `user_input_data` and `predictions` tables.
-- `model-versions/modelv1.py`, `modelv2.py` — frozen snapshots of past training scripts (v1 = old production model).
-- `data/validate_listings.py` — leftover from an abandoned hand-collection workflow; its input file no longer exists.
+- `model-versions/` — frozen snapshots of each shipped model's training script (`modelv1.py` = old RandomForest on 2020
+  data; `modelv2.py` = copy of `backend/car_price_model.py` at v2 release). Don't edit; snapshot again for v3.
+- `model-synthetic.ipynb` — separate synthetic-data modeling notebook (portfolio piece, unrelated to the app).
 - `training-data/` — raw datasets. **Gitignored** (`*.csv`, `*.joblib` are ignored repo-wide). Never commit data or model files.
 
 ## Training (V2)
@@ -30,8 +31,10 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
   `make_model` / `make_model_trim` target-encoded; `seller_type` is a feature and serving always sends `"owner"`.
 - Split: each car is assigned to train/test by a stable hash of its identity (VIN, else make/model/year/odometer), so
   reposts can't leak and retrains are scored on the same cars.
-- Result (2026-12-04): median abs % error 14.4%, MAE $2,708 on 27,409 test cars; private-seller listings 18.4%,
-  dealer 12.8%. Weakest: cars under $5k (~24%) and 20+ years old (~23%). Full breakdown in `modelv2.json`.
+- Result (2026-12-04): median abs % error 14.7%, MAE $2,749 on 27,409 test cars; private-seller listings 18.3%,
+  dealer 13.1%. Weakest: cars under $5k (~24%) and 20+ years old (~23%). Full breakdown in `modelv2.json`.
+- Odometer has a monotonic constraint (price can only fall as miles rise): costs ~0.3 pt overall vs. unconstrained
+  (14.4%) but fixes low-mileage cars pricing below higher-mileage ones. Constraining age too cost ~0.7 pt; rejected.
 - To experiment, change settings and compare against the metrics in the committed `modelv2.json` (git history keeps
   previous runs). The old v1 MAE $2,183 / v2 10.67% figures came from leaky random splits — not comparable.
 
@@ -40,7 +43,8 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
 - `api.py` builds the input row with `features.build_row(...)`, selects `META["features"]`, predicts log price, and
   returns `exp(pred) * META["smear"]`. Model version logged to the DB comes from `META["model_version"]`.
 - `CarInput`: `age`, `odometer`, `manufacturer`, `model` required; `trim`, `condition`, `fuel`, `drive`, `type`,
-  `paint_color`, `state` optional (blank → `unknown`). `lat`/`long` are optional, unused by the model, logged if sent.
+  `paint_color`, `state` optional (blank → `unknown`). `state` is the only location input; v1's `lat`/`long` are gone
+  (pydantic ignores them if an old client sends them; the DB columns remain for historical rows and are left NULL).
 - Frontend sends lowercase dropdown values; "Not sure" options send `"unknown"`. It computes `age = currentYear - year`
   and restricts the year input to ≥ 2000 (`MIN_MODEL_YEAR`).
 - When features change: update `features.py`, retrain, check `api.py`'s `build_row` call, the frontend payload/inputs, and
@@ -68,7 +72,8 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
   `usecols=` — reading all columns is slow. **The only training source**; older datasets were deleted 2026-12-04.
 - After cleaning: 136,824 unique cars (model years 2000–2027), 42 makes, all 50 states + DC. Per-year counts from a
   looser pre-filter pass: 2005–2024 had 3k–11k cars each, 2000–2004 roughly 1.4k–3k.
-- `PLAN.md` predates the switch to `vehicles.csv` v11 and is out of date.
+- Future (V3): a `data/fetch_listings.py` that downloads a pinned Kaggle version via kagglehub and writes a manifest
+  (version, sha256, row count, posting-date range), so new data never needs manual/agentic collection.
 
 ## Environment
 

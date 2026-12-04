@@ -1,52 +1,58 @@
-# Used Car Price Estimator
+# CarPrices — Used Car Price Estimator
 
-Machine-learning powered web app that predicts the selling price of a used car based on real-world listing data.
+Machine-learning web app that estimates the private-party asking price of a used car.
+Live at **https://carprices.siannantuono.com**.
 
-The project includes:
-- Random Forest regression model (scikit-learn)
-- FastAPI backend for model inference (Dockerized)
-- HTML + JavaScript frontend
-- Backend deployed on Fly.io (frontend can be hosted via GitHub Pages)
+- **Model (v2):** scikit-learn HistGradientBoosting on log price, trained on ~137k deduplicated Craigslist listings
+  posted Sep–Nov 2026 (Kaggle `austinreese/craigslist-carstrucks-data` v11). Median error 14.7% on held-out cars.
+- **Backend:** FastAPI + Docker on Fly.io; requests and predictions are logged to Postgres.
+- **Frontend:** plain HTML/CSS/JavaScript on Vercel.
 
----
-
-## Tech Stack
-
-- Python, pandas, numpy, scikit-learn  
-- FastAPI, Uvicorn, Docker, Fly.io  
-- HTML, CSS, Vanilla JavaScript
+This repo also includes a Jupyter notebook (`model-synthetic.ipynb`) with a model built around synthetic data.
 
 ---
+
+## Tech stack
+
+- Python, pandas, numpy, scikit-learn
+- FastAPI, Uvicorn, Docker, Fly.io, PostgreSQL
+- HTML, CSS, vanilla JavaScript, Vercel
 
 ## Structure
-Backend: FastAPI app, Docker + Fly deploy files
-Frontend: Web UI (index.html, app.js, styles.css)
 
-The trained model file (`car_price_model.joblib`) is kept locally and not committed.
+```
+backend/
+  api.py               FastAPI app (POST /predict, GET /health)
+  features.py          input normalization shared by training and the API
+  car_price_model.py   training script -> modelv2.joblib + modelv2.json
+  db/create_tables.sql
+frontend/              the web UI (served by Vercel)
+model-versions/        frozen snapshots of each model's training script
+training-data/         raw data (gitignored)
+index.html             redirect for the old GitHub Pages URL
+```
 
-This project was built as a learning + portfolio project to practice ML modeling, API deployment, Docker, and frontend integration. This repo also includes a jupyter notebook with a model built around synthetic data.
+The trained model (`backend/modelv2.joblib`) and the data are kept locally and not committed;
+`backend/modelv2.json` records the model's features, metrics and training details.
 
----
+## Local development
 
-## Local Development
+Frontend with live reload:
 
-### Option 1: npm live reload (recommended)
+```
+npm install
+npm run dev          # http://127.0.0.1:5173
+```
 
-1. Install dependencies:
-	npm install
-2. Run the frontend with live reload:
-	npm run dev
-3. Open:
-	http://127.0.0.1:5173
+The frontend calls the deployed API. To run the API locally (no database needed):
 
-Extra script:
-- npm run dev:docs serves the docs folder on port 5174
+```
+cd backend
+../.venv/Scripts/python.exe -m uvicorn api:app --port 8000
+```
 
-### Option 2: simplest no-npm preview
+Retrain the model (needs `training-data/vehicles.csv`):
 
-If you only need a quick local preview without live reload:
-
-1. Run:
-	python3 -m http.server 5173 --directory frontend
-2. Open:
-	http://127.0.0.1:5173
+```
+.venv/Scripts/python.exe backend/car_price_model.py
+```

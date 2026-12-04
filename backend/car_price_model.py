@@ -114,6 +114,8 @@ model = Pipeline([
         learning_rate=0.08, max_iter=1500, max_leaf_nodes=63, min_samples_leaf=30,
         l2_regularization=1.0,
         categorical_features=list(range(len(cat_cols))),
+        # price may only fall as odometer rises (columns: cat..., make_model, make_model_trim, age, odometer)
+        monotonic_cst=[0] * (len(cat_cols) + len(HIGH_CARD)) + [0, -1],
         early_stopping=True, validation_fraction=0.1, n_iter_no_change=50,
         random_state=RANDOM_STATE)),
 ])
