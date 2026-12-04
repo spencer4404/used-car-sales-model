@@ -213,3 +213,5 @@ __marimo__/
 *.joblib
 
 node_modules/
+# macOS
+.DS_Store

@@ -60,8 +60,19 @@ Object.entries(DROPDOWNS).forEach(([id,values]) => {
         opt.value = v;
         opt.textContent = v;
         select.appendChild(opt);
-    })
-})
+    });
+});
+
+// the model was trained with these fields often missing, so "Not sure" is a real answer
+["condition", "drive", "color"].forEach(id => {
+    const opt = document.createElement("option");
+    opt.value = "unknown";
+    opt.textContent = "Not sure";
+    document.getElementById(id).appendChild(opt);
+});
+
+// the model covers model years 2000 and newer
+document.getElementById("year").max = currentYear + 1;
 
 
 form.addEventListener("submit", async (e) => {
@@ -89,9 +100,7 @@ form.addEventListener("submit", async (e) => {
     drive: document.getElementById("drive").value.toLowerCase(),
     type: document.getElementById("type").value.toLowerCase(),
     paint_color: document.getElementById("color").value.toLowerCase(),
-    state: document.getElementById("state").value.toLowerCase(),
-    lat: 42.0,
-    long: -71.0
+    state: document.getElementById("state").value.toLowerCase()
   };
 
   startThinkingAnimation();

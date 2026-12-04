@@ -8,7 +8,10 @@ import re
 CATEGORICAL = ["manufacturer", "condition", "fuel", "drive", "type", "paint_color", "state"]
 HIGH_CARD = ["make_model", "make_model_trim"]  # target-encoded (thousands of values)
 NUMERIC = ["age", "odometer"]
-FEATURES = NUMERIC + CATEGORICAL + HIGH_CARD
+SELLER = ["seller_type"]  # "owner" | "dealer"; the website is for private sellers, so it sends "owner"
+FEATURES = NUMERIC + CATEGORICAL + HIGH_CARD + SELLER
+
+MIN_MODEL_YEAR = 2000     # the model is trained on model years >= 2000 only
 
 UNKNOWN = "unknown"
 
@@ -68,7 +71,7 @@ def normalize_category(text) -> str:
 
 
 def build_row(age, odometer, manufacturer, model, trim, condition, fuel, drive,
-              vehicle_type, paint_color, state) -> dict:
+              vehicle_type, paint_color, state, seller_type="owner") -> dict:
     """One model-input row. Used for every training row and every API request."""
     make = normalize_manufacturer(manufacturer)
     model_n, trim_n = split_model_trim(make, model, trim)
@@ -84,4 +87,5 @@ def build_row(age, odometer, manufacturer, model, trim, condition, fuel, drive,
         "state": normalize_category(state),
         "make_model": f"{make} {model_n}",
         "make_model_trim": f"{make} {model_n} {trim_n}",
+        "seller_type": normalize_category(seller_type),
     }

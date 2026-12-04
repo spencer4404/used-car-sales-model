@@ -1,12 +1,21 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-import pandas as pd
-import numpy as np
-import joblib
+import json
+import logging
 import os
+from pathlib import Path
+from typing import Optional
+
+import joblib
+import numpy as np
+import pandas as pd
 import psycopg2
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from datetime import datetime
+from pydantic import BaseModel, Field
+
+from features import build_row
+
+log = logging.getLogger("uvicorn.error")
+HERE = Path(__file__).resolve().parent
 
 app = FastAPI()
 
@@ -17,68 +26,62 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# connect to database
+# model + its sidecar (feature list, smearing factor, version) are written together by
+# car_price_model.py, so they can't drift apart
+model = joblib.load(HERE / "modelv2.joblib")
+META = json.loads((HERE / "modelv2.json").read_text())
+FEATURES = META["features"]
+SMEAR = META["smear"]
+MODEL_VERSION = META["model_version"]
+
+# connect to database (required in production; optional for local runs)
 DATABASE_URL = os.environ.get("DATABASE_URL")
-if DATABASE_URL is None:
-    raise RuntimeError("DATABASE_URL is not set!")
-conn = psycopg2.connect(DATABASE_URL)
-conn.autocommit = True
+conn = None
+if DATABASE_URL:
+    conn = psycopg2.connect(DATABASE_URL)
+    conn.autocommit = True
+else:
+    log.warning("DATABASE_URL is not set - predictions will not be logged")
 
-# load the model
-model = joblib.load("modelv1.joblib")
-
-SMEAR = 1.0129192399257083
 
 # define object for prediction
 class CarInput(BaseModel):
-    age: int
+    age: int = Field(ge=0, le=60)
     manufacturer: str
     model: str
-    trim: str
-    condition: str
-    fuel: str
-    odometer: int
-    drive: str
-    type: str
-    paint_color: str
-    state: str
-    lat: float
-    long: float
+    trim: str = ""
+    condition: str = ""
+    fuel: str = ""
+    odometer: int = Field(ge=0, le=1_000_000)
+    drive: str = ""
+    type: str = ""
+    paint_color: str = ""
+    state: str = ""
+    # no longer model features; accepted so older clients keep working, logged if sent
+    lat: Optional[float] = None
+    long: Optional[float] = None
+
 
 # prediction function
 @app.post("/predict")
 def predict(car: CarInput):
-    # Row must match modelv1.joblib's expected columns exactly:
-    # cat: manufacturer, model, trim, condition, fuel, drive, type,
-    #      paint_color, state; numeric: age, odometer, lat, long.
-    # (Extra columns are dropped, but missing ones raise ValueError.)
-    trim = (car.trim or "").strip().lower() or "unknown"
     try:
-        row = pd.DataFrame([{
-            'age': car.age,
-            'manufacturer': car.manufacturer.lower(),
-            'model': car.model.lower(),
-            'trim': trim,
-            'condition': car.condition.lower(),
-            'fuel': car.fuel.lower(),
-            'odometer': car.odometer,
-            'drive': car.drive.lower(),
-            'type': car.type.lower(),
-            'paint_color': car.paint_color.lower(),
-            'state': car.state.lower(),
-            'lat': car.lat,
-            'long': car.long,
-        }])
+        row = pd.DataFrame([build_row(
+            car.age, car.odometer, car.manufacturer, car.model, car.trim, car.condition,
+            car.fuel, car.drive, car.type, car.paint_color, car.state,
+            seller_type="owner",   # the site prices cars for private sellers
+        )])[FEATURES]
 
         # predict and exponentiate the logged value
         pred_log = model.predict(row)
-    except HTTPException:
-        raise
     except Exception as e:
         # Convert to HTTPException so CORSMiddleware still attaches
         # CORS headers (unhandled 500s surface in browsers as CORS errors).
         raise HTTPException(status_code=500, detail=f"prediction failed: {e}")
     pred = float(np.exp(pred_log)[0] * SMEAR)
+
+    if conn is None:
+        return {"predicted_price": pred, "model_version": MODEL_VERSION}
 
     # log data into db
     try:
@@ -120,16 +123,14 @@ def predict(car: CarInput):
                 """, (
                     input_id,
                     pred,
-                    "random_forest_v1"
+                    MODEL_VERSION
                 ))
-    except HTTPException:
-        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"db logging failed: {e}")
 
-    return {"predicted_price": pred}
+    return {"predicted_price": pred, "model_version": MODEL_VERSION}
 
 
 @app.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "model_version": MODEL_VERSION}

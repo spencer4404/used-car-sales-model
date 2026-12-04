@@ -1,7 +1,8 @@
 fastapi
 uvicorn[standard]
-pandas
-numpy
+# keep these three identical to the training environment (.venv) - the model is a pickle
+pandas==3.1.1
+numpy==2.4.6
 scikit-learn==1.6.1
 joblib
 psycopg2-binary
