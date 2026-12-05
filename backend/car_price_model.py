@@ -162,6 +162,32 @@ segments = {
 }
 
 # %%
+# ---------- price range ("$15,000 ± $3,500") ----------
+# For each (age, predicted price) cell: the error size that 70% of test cars fall within.
+# Private-seller cars only - the site always prices as "owner", and those listings are noisier
+# than dealer ones, so dealer cars would make the band too tight. Keyed on the *predicted* price
+# because that's all the API knows. Sparse cells fall back to the age row.
+RANGE_COVERAGE = 0.70
+RANGE_MIN_CELL = 100
+AGE_EDGES = [-1, 5, 10, 15, 20, 99]                 # right-inclusive: (-1, 5], (5, 10], ...
+PRICE_EDGES = [0, 5e3, 10e3, 20e3, 40e3, 1e9]
+own = res[res.seller_type == "owner"]
+own_err = np.abs(own.true - own.pred) / own.pred
+own_age = pd.cut(own.age, AGE_EDGES, labels=False)
+own_price = pd.cut(own.pred, PRICE_EDGES, labels=False)
+by_age = [round(float(own_err[own_age == a].quantile(RANGE_COVERAGE)), 3) for a in range(len(AGE_EDGES) - 1)]
+cells = [[None] * (len(PRICE_EDGES) - 1) for _ in range(len(AGE_EDGES) - 1)]
+for a in range(len(AGE_EDGES) - 1):
+    for p in range(len(PRICE_EDGES) - 1):
+        e = own_err[(own_age == a) & (own_price == p)]
+        cells[a][p] = round(float(e.quantile(RANGE_COVERAGE)), 3) if len(e) >= RANGE_MIN_CELL else None
+price_range = {"coverage": RANGE_COVERAGE, "fit_on": "owner test cars", "min_cell": RANGE_MIN_CELL,
+               "age_edges": AGE_EDGES, "price_edges": PRICE_EDGES, "cells": cells, "by_age": by_age}
+print(f"\nprice range (± fraction of estimate, {RANGE_COVERAGE:.0%} of private-seller cars inside):")
+print(pd.DataFrame(cells, index=[f"age<={e}" for e in AGE_EDGES[1:]],
+                   columns=[f"<=${e:,.0f}" for e in PRICE_EDGES[1:]]).to_string())
+
+# %%
 # ---------- save ----------
 joblib.dump(model, OUT, compress=3)
 meta = {
@@ -173,7 +199,8 @@ meta = {
              "bait_rule": f"price outside [{BAIT_LOW}x, {BAIT_HIGH}x] of make_model+year median "
                           f"(groups with >= {BAIT_MIN_PEERS} listings)"},
     "features": FEATURES, "smear": smear, "fit_seconds": round(fit_s),
-    "n_train": len(X_train), "metrics": {"overall": overall, **segments},
+    "n_train": len(X_train), "price_range": price_range,
+    "metrics": {"overall": overall, **segments},
 }
 OUT.with_suffix(".json").write_text(json.dumps(meta, indent=2))
 print(f"\nsaved {OUT.name} ({OUT.stat().st_size / 1e6:.1f} MB) + {OUT.with_suffix('.json').name}")

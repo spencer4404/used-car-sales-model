@@ -1,20 +1,33 @@
 const form = document.getElementById("predict-form");
 const result = document.getElementById("result");
+const range = document.getElementById("range");
 const statusMsg = document.getElementById("status");
 const submitBtn = form.querySelector('button[type="submit"]');
 
 let isSubmitting = false;
 let thinkingTimer;
 
+// "Thinking..." always takes the width of three dots (unused ones are invisible), so the
+// right-aligned word doesn't shift left as dots are added
+function showThinking(dots) {
+  const shown = document.createElement("span");
+  shown.textContent = ".".repeat(dots);
+  const pad = document.createElement("span");
+  pad.textContent = ".".repeat(3 - dots);
+  pad.style.visibility = "hidden";
+  result.replaceChildren("Thinking", shown, pad);
+}
+
 function startThinkingAnimation() {
   let dots = 1;
   statusMsg.textContent = "";
-  result.textContent = "Thinking.";
+  range.hidden = true;
+  showThinking(dots);
   result.classList.add("loading");
 
   thinkingTimer = setInterval(() => {
     dots = (dots % 3) + 1;
-    result.textContent = `Thinking${".".repeat(dots)}`;
+    showThinking(dots);
   }, 450);
 }
 
@@ -142,9 +155,15 @@ form.addEventListener("submit", async (e) => {
     });
 
     const data = await res.json();
-    const price = Math.round(data.predicted_price);
+    const price = Math.round(data.predicted_price / 100) * 100;   // nearest $100, like the ± range
     if (!Number.isFinite(price)) throw new Error("Bad response");
     result.textContent = `$${price.toLocaleString("en-US")}`;
+    // typical range (70% of similar private-seller listings); older API versions don't send it
+    const plusMinus = Math.round(data.plus_minus);
+    if (Number.isFinite(plusMinus) && plusMinus > 0) {
+      range.textContent = `± $${plusMinus.toLocaleString("en-US")}`;
+      range.hidden = false;
+    }
   } catch (error) {
     result.textContent = "—";
     statusMsg.textContent = "Something went wrong. Please try again.";

@@ -1,6 +1,6 @@
 {
   "model_version": "v2",
-  "trained_at": "2026-12-04T17:03:33+00:00",
+  "trained_at": "2026-12-05T18:12:08+00:00",
   "sklearn_version": "1.6.1",
   "data": {
     "source": "kaggle austinreese/craigslist-carstrucks-data v11",
@@ -37,6 +37,71 @@
   "smear": 1.023757848571916,
   "fit_seconds": 7,
   "n_train": 109415,
+  "price_range": {
+    "coverage": 0.7,
+    "fit_on": "owner test cars",
+    "min_cell": 100,
+    "age_edges": [
+      -1,
+      5,
+      10,
+      15,
+      20,
+      99
+    ],
+    "price_edges": [
+      0,
+      5000.0,
+      10000.0,
+      20000.0,
+      40000.0,
+      1000000000.0
+    ],
+    "cells": [
+      [
+        null,
+        null,
+        0.244,
+        0.213,
+        0.233
+      ],
+      [
+        null,
+        0.246,
+        0.23,
+        0.231,
+        null
+      ],
+      [
+        0.298,
+        0.272,
+        0.258,
+        0.318,
+        null
+      ],
+      [
+        0.319,
+        0.317,
+        0.356,
+        null,
+        null
+      ],
+      [
+        0.398,
+        0.407,
+        0.406,
+        null,
+        null
+      ]
+    ],
+    "by_age": [
+      0.227,
+      0.235,
+      0.277,
+      0.322,
+      0.403
+    ]
+  },
   "metrics": {
     "overall": {
       "n": 27409,

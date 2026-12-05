@@ -1,5 +1,6 @@
 import json
 import logging
+from bisect import bisect_left
 import os
 from pathlib import Path
 
@@ -32,6 +33,17 @@ META = json.loads((HERE / "modelv2.json").read_text())
 FEATURES = META["features"]
 SMEAR = META["smear"]
 MODEL_VERSION = META["model_version"]
+RANGE = META["price_range"]
+
+
+def plus_minus(age: int, price: float) -> float:
+    """Half-width of the typical price range: 70% of similar private-seller cars list within
+    price ± this. Looked up by age and predicted price; sparse cells use the age row."""
+    def bucket(edges, x):   # edges are right-inclusive, like pd.cut
+        return min(max(bisect_left(edges, x) - 1, 0), len(edges) - 2)
+    a, p = bucket(RANGE["age_edges"], age), bucket(RANGE["price_edges"], price)
+    frac = RANGE["cells"][a][p] or RANGE["by_age"][a]
+    return round(price * frac / 100) * 100   # nearest $100
 
 # connect to database (required in production; optional for local runs)
 DATABASE_URL = os.environ.get("DATABASE_URL")
@@ -76,9 +88,11 @@ def predict(car: CarInput):
         # CORS headers (unhandled 500s surface in browsers as CORS errors).
         raise HTTPException(status_code=500, detail=f"prediction failed: {e}")
     pred = float(np.exp(pred_log)[0] * SMEAR)
+    response = {"predicted_price": pred, "plus_minus": plus_minus(car.age, pred),
+                "model_version": MODEL_VERSION}
 
     if conn is None:
-        return {"predicted_price": pred, "model_version": MODEL_VERSION}
+        return response
 
     # log data into db
     try:
@@ -123,7 +137,7 @@ def predict(car: CarInput):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"db logging failed: {e}")
 
-    return {"predicted_price": pred, "model_version": MODEL_VERSION}
+    return response
 
 
 @app.get("/health")

@@ -42,6 +42,10 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
 
 - `api.py` builds the input row with `features.build_row(...)`, selects `META["features"]`, predicts log price, and
   returns `exp(pred) * META["smear"]`. Model version logged to the DB comes from `META["model_version"]`.
+- Response also has `plus_minus` (dollars, nearest $100): the half-width of the typical price range, shown as
+  "$12,137 ± $2,800". It's looked up in `META["price_range"]`, a table of 70th-percentile errors by age × predicted price,
+  computed by the training script on **private-seller** test cars (sparse cells fall back to the age row). Held-out
+  coverage ≈ 70%. The frontend hides the ± when the field is missing.
 - `CarInput`: `age`, `odometer`, `manufacturer`, `model` required; `trim`, `condition`, `fuel`, `drive`, `type`,
   `paint_color`, `state` optional (blank → `unknown`). `state` is the only location input; v1's `lat`/`long` are gone
   (pydantic ignores them if an old client sends them; the DB columns remain for historical rows and are left NULL).
