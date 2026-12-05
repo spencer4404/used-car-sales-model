@@ -116,14 +116,7 @@ a:focus-visible, button:focus-visible {
     radial-gradient(ellipse 80% 50% at 50% 0%, rgba(201, 168, 124, 0.08), transparent 65%),
     var(--forest-950);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-  padding: 24px 28px 28px;
-}
-
-.window-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--cream);
-  margin-bottom: 16px;
+  padding: 28px;
 }
 
 form {
