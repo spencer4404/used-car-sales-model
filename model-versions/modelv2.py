@@ -1,4 +1,5 @@
-# FROZEN SNAPSHOT of backend/car_price_model.py as shipped for model v2 (2026-12-04).
+# FROZEN SNAPSHOT of backend/car_price_model.py as shipped for model v2 (2026-12-04; updated 2026-12-05
+# for the price range, listing_counts.json and car_names.json - the model itself is unchanged).
 # Edit backend/car_price_model.py for new work; this copy is a record of the v2 recipe.
 # Running it retrains backend/modelv2.joblib (uses backend/features.py).
 # %%
@@ -17,6 +18,7 @@ seller_type as a feature (the website always sends "owner"). Each car is assigne
 test by a stable hash of its identity, so reposts can't leak and retrains are comparable.
 """
 import json
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -34,7 +36,8 @@ from sklearn.preprocessing import OrdinalEncoder, TargetEncoder
 BACKEND = (Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd()) / "backend"
 REPO = BACKEND.parent
 sys.path.insert(0, str(BACKEND))
-from features import CATEGORICAL, FEATURES, HIGH_CARD, MIN_MODEL_YEAR, NUMERIC, SELLER, build_row  # noqa: E402
+from features import (CATEGORICAL, FEATURES, HIGH_CARD, MANUFACTURER_ALIASES, MIN_MODEL_YEAR,  # noqa: E402
+                      NUMERIC, SELLER, build_row, split_model_trim)
 
 DATA = REPO / "training-data" / "vehicles.csv"
 OUT = BACKEND / "modelv2.joblib"
@@ -165,6 +168,32 @@ segments = {
 }
 
 # %%
+# ---------- price range ("$15,000 ± $3,500") ----------
+# For each (age, predicted price) cell: the error size that 70% of test cars fall within.
+# Private-seller cars only - the site always prices as "owner", and those listings are noisier
+# than dealer ones, so dealer cars would make the band too tight. Keyed on the *predicted* price
+# because that's all the API knows. Sparse cells fall back to the age row.
+RANGE_COVERAGE = 0.70
+RANGE_MIN_CELL = 100
+AGE_EDGES = [-1, 5, 10, 15, 20, 99]                 # right-inclusive: (-1, 5], (5, 10], ...
+PRICE_EDGES = [0, 5e3, 10e3, 20e3, 40e3, 1e9]
+own = res[res.seller_type == "owner"]
+own_err = np.abs(own.true - own.pred) / own.pred
+own_age = pd.cut(own.age, AGE_EDGES, labels=False)
+own_price = pd.cut(own.pred, PRICE_EDGES, labels=False)
+by_age = [round(float(own_err[own_age == a].quantile(RANGE_COVERAGE)), 3) for a in range(len(AGE_EDGES) - 1)]
+cells = [[None] * (len(PRICE_EDGES) - 1) for _ in range(len(AGE_EDGES) - 1)]
+for a in range(len(AGE_EDGES) - 1):
+    for p in range(len(PRICE_EDGES) - 1):
+        e = own_err[(own_age == a) & (own_price == p)]
+        cells[a][p] = round(float(e.quantile(RANGE_COVERAGE)), 3) if len(e) >= RANGE_MIN_CELL else None
+price_range = {"coverage": RANGE_COVERAGE, "fit_on": "owner test cars", "min_cell": RANGE_MIN_CELL,
+               "age_edges": AGE_EDGES, "price_edges": PRICE_EDGES, "cells": cells, "by_age": by_age}
+print(f"\nprice range (± fraction of estimate, {RANGE_COVERAGE:.0%} of private-seller cars inside):")
+print(pd.DataFrame(cells, index=[f"age<={e}" for e in AGE_EDGES[1:]],
+                   columns=[f"<=${e:,.0f}" for e in PRICE_EDGES[1:]]).to_string())
+
+# %%
 # ---------- save ----------
 joblib.dump(model, OUT, compress=3)
 meta = {
@@ -176,7 +205,68 @@ meta = {
              "bait_rule": f"price outside [{BAIT_LOW}x, {BAIT_HIGH}x] of make_model+year median "
                           f"(groups with >= {BAIT_MIN_PEERS} listings)"},
     "features": FEATURES, "smear": smear, "fit_seconds": round(fit_s),
-    "n_train": len(X_train), "metrics": {"overall": overall, **segments},
+    "n_train": len(X_train), "price_range": price_range,
+    "metrics": {"overall": overall, **segments},
 }
 OUT.with_suffix(".json").write_text(json.dumps(meta, indent=2))
+
+# listing counts per make_model and age, over all cleaned cars: the API sums a +/- window of
+# model years to say "Based on N similar listings" (or warn when there are few)
+SIMILAR_WINDOW_YEARS = 2
+counts = X.groupby(["make_model", "age"]).size().reset_index(name="n")
+listing_counts = {"window_years": SIMILAR_WINDOW_YEARS, "counts": {
+    mm: {str(int(a)): int(n) for a, n in zip(grp.age, grp.n)} for mm, grp in counts.groupby("make_model")}}
+OUT.with_name("listing_counts.json").write_text(json.dumps(listing_counts, separators=(",", ":")))
+print("saved listing_counts.json")
+
+# make + model suggestions for the website's autocomplete (frontend/car_names.json).
+# Each model is shown with its most common spelling in the listings ("f-150" over "f150"),
+# tidied ("F-150", "CR-V", "Grand Cherokee"), and kept only if build_row maps the shown
+# name back to the same make_model - so picking a suggestion always hits what the model knows.
+SUGGEST_MIN_LISTINGS = 10
+MAKE_NAMES = {"bmw": "BMW", "gmc": "GMC", "ram": "Ram", "mini": "MINI", "kia": "Kia", "alfa-romeo": "Alfa Romeo",
+              "aston-martin": "Aston Martin", "mercedes-benz": "Mercedes-Benz"}
+SHORT_WORDS = {"and", "car", "eos", "fit", "ion", "new", "rio", "van", "vue"}   # real words, not codes like "GTI"
+
+def pretty(name):
+    def piece(p):
+        if re.fullmatch(r"\d+[a-z]", p):                  # "328i", "535d"
+            return p.upper()[:-1] + p[-1]
+        if (len(p) <= 3 and p not in SHORT_WORDS) or (len(p) <= 5 and any(ch.isdigit() for ch in p)):
+            return p.upper()                               # codes: "CR-V", "F-150", "X5", "IS", "GTI"
+        return p.title()                                   # "Civic", "4Runner", "Fit"
+    return " ".join("-".join(piece(p) for p in w.split("-")) for w in name.split())
+
+def model_words(make, raw):
+    """The words of the raw model text that build_row keeps as the model, hyphens intact."""
+    words = re.sub(r"[^a-z0-9\- ]+", " ", " ".join(str(raw).lower().split())).split()
+    n = len(split_model_trim(make, raw)[0].split())
+    if make == "tesla" and words and words[0] in {"3", "s", "x", "y"}:
+        words, n = ["model"] + words, 2
+    return " ".join(words[:n])
+
+spellings = pd.DataFrame({"mm": X.make_model, "make": X.manufacturer,
+                          "shown": [model_words(mk, raw) for mk, raw in zip(X.manufacturer, df.model)]})
+popular = X.make_model.value_counts()
+popular = popular[popular >= SUGGEST_MIN_LISTINGS]
+best = (spellings[spellings.mm.isin(popular.index)].groupby(["mm", "make"]).shown
+        .agg(lambda s: s.value_counts().index[0]).reset_index())
+best["n"] = best.mm.map(popular)
+suggest, dropped = {}, 0
+for mk, grp in best.sort_values("n", ascending=False).groupby("make", sort=True):
+    models = []
+    for mm, shown in zip(grp.mm, grp.shown):
+        label = pretty(shown)
+        if shown in mk.replace("-", " ").split():         # "benz", "romeo": part of the make's name, not a model
+            continue
+        if build_row(0, 0, mk, label, None, "", "", "", "", "", "")["make_model"] == mm:
+            models.append(label)
+        else:
+            dropped += 1
+    suggest[mk] = {"name": MAKE_NAMES.get(mk, pretty(mk)), "models": models}   # models: most listings first
+car_names = {"makes": suggest, "aliases": {a: m for a, m in MANUFACTURER_ALIASES.items() if m in suggest}}
+NAMES_OUT = BACKEND.parent / "frontend" / "car_names.json"
+NAMES_OUT.write_text(json.dumps(car_names, separators=(",", ":")))
+print(f"saved {NAMES_OUT.name}: {len(suggest)} makes, {sum(len(v['models']) for v in suggest.values())} models "
+      f"({dropped} dropped: shown name didn't map back)")
 print(f"\nsaved {OUT.name} ({OUT.stat().st_size / 1e6:.1f} MB) + {OUT.with_suffix('.json').name}")

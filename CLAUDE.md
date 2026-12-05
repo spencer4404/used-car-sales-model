@@ -17,7 +17,8 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
   `backend/modelv2.joblib` (gitignored) + `backend/modelv2.json` (committed: features, smear, version, metrics, price range) + `backend/listing_counts.json`.
 - `backend/db/create_tables.sql` — `user_input_data` and `predictions` tables.
 - `model-versions/` — frozen snapshots of each shipped model's training script (`modelv1.py` = old RandomForest on 2020
-  data; `modelv2.py` = copy of `backend/car_price_model.py` at v2 release). Don't edit; snapshot again for v3.
+  data; `modelv2.py` = copy of `backend/car_price_model.py` for v2, refreshed 2026-12-05 for the range/listings/names
+  outputs). Don't edit; snapshot again for v3.
 - `model-synthetic.ipynb` — separate synthetic-data modeling notebook (portfolio piece, unrelated to the app).
 - `training-data/` — raw datasets. **Gitignored** (`*.csv`, `*.joblib` are ignored repo-wide). Never commit data or model files.
 
