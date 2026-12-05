@@ -199,6 +199,42 @@ input[aria-invalid="true"]:focus {
 }
 .field-error[hidden] { display: none; }
 
+/* ---------- make / model suggestions ---------- */
+
+.combo { position: relative; }
+
+.suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 336px;   /* fits all 8 suggestions without scrolling */
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--forest-900);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+.suggestions[hidden] { display: none; }
+
+.suggestions li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--cream-dim);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.suggestions li[aria-selected="true"],
+.suggestions li:hover {
+  background: var(--surface-raise);
+  color: var(--cream);
+}
+.suggestions li b { font-weight: 700; color: var(--clay-300); }   /* the part that matches what's typed */
+
 /* hide number spinners */
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 input[type="number"]::-webkit-outer-spin-button,

@@ -42,12 +42,20 @@
 
         <div class="field">
           <label for="manufacturer">Make</label>
-          <input type="text" id="manufacturer" placeholder="Toyota" autocomplete="off" required>
+          <div class="combo">
+            <input type="text" id="manufacturer" placeholder="Toyota" autocomplete="off" required
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="manufacturer-list">
+            <ul class="suggestions" id="manufacturer-list" role="listbox" aria-label="Makes" hidden></ul>
+          </div>
         </div>
 
         <div class="field">
           <label for="model">Model</label>
-          <input type="text" id="model" placeholder="Camry" autocomplete="off" required>
+          <div class="combo">
+            <input type="text" id="model" placeholder="Camry" autocomplete="off" required
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="model-list">
+            <ul class="suggestions" id="model-list" role="listbox" aria-label="Models" hidden></ul>
+          </div>
         </div>
 
         <div class="field full">

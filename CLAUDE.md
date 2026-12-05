@@ -50,6 +50,10 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
   `backend/listing_counts.json` (written by the training script, committed, copied into the Docker image). The page shows
   "Based on N similar listings", or a "rough guide" warning below 10 (where error clearly jumps: private-seller median
   ~25–30% vs ~16–20%). 0 usually means a misspelled or unseen model.
+- Make/model autocomplete: the training script also writes `frontend/car_names.json` (committed, served by Vercel):
+  each make's models with 10+ listings, most listings first, shown in their most common listing spelling, tidied
+  ("F-150", "CR-V", "328i"). Every shown name is checked to map back through `build_row` to the same `make_model`.
+  Suggestions only assist; free text still submits. Regenerate it whenever `features.py` normalization changes.
 - `CarInput`: `age`, `odometer`, `manufacturer`, `model` required; `trim`, `condition`, `fuel`, `drive`, `type`,
   `paint_color`, `state` optional (blank → `unknown`). `state` is the only location input; v1's `lat`/`long` are gone
   (pydantic ignores them if an old client sends them; the DB columns remain for historical rows and are left NULL).

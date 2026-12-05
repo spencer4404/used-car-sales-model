@@ -119,6 +119,138 @@ yearInput.addEventListener("invalid", (e) => {
 });
 
 
+// ---------- make / model suggestions ----------
+// car_names.json is written by the training script: every make, and each make's models (most listings
+// first) spelled the way the model knows them. Suggestions only help - any text can still be submitted.
+const MAX_SUGGESTIONS = 8;
+let carNames = null;   // { makes: { key: { name, models: [...] } }, aliases: { "chevy": "chevrolet", ... } }
+fetch("car_names.json")
+  .then((r) => r.json())
+  .then((d) => { carNames = d; })
+  .catch(() => {});   // no suggestions, everything else still works
+
+// compare ignoring case, spaces and hyphens: "f150" finds "F-150", "crv" finds "CR-V"
+const squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function makeKey(text) {
+  if (!carNames) return null;
+  const t = text.trim().toLowerCase();
+  if (carNames.aliases[t]) return carNames.aliases[t];
+  return Object.keys(carNames.makes).find(
+    (k) => squash(k) === squash(t) || squash(carNames.makes[k].name) === squash(t)) || null;
+}
+
+function makeNames(typed) {
+  if (!carNames) return [];
+  const names = Object.values(carNames.makes).map((m) => m.name).sort((a, b) => a.localeCompare(b));
+  const q = squash(typed);
+  const viaAlias = Object.entries(carNames.aliases)   // "chevy" -> Chevrolet
+    .filter(([alias]) => q && squash(alias).startsWith(q))
+    .map(([, key]) => carNames.makes[key].name);
+  return rank(names, typed, viaAlias);
+}
+
+function modelNames(typed) {
+  const key = makeKey(document.getElementById("manufacturer").value);
+  return key ? rank(carNames.makes[key].models, typed) : [];
+}
+
+// names starting with what's typed first, then names with a later word starting with it ("cherokee")
+function rank(names, typed, extra = []) {
+  const q = squash(typed);
+  if (!q) return names.slice(0, MAX_SUGGESTIONS);
+  const starts = names.filter((n) => squash(n).startsWith(q));
+  const words = names.filter((n) => !starts.includes(n) &&
+    n.split(/[\s-]+/).slice(1).some((w) => squash(w).startsWith(q)));
+  return [...new Set([...starts, ...extra, ...words])].slice(0, MAX_SUGGESTIONS);
+}
+
+function setUpSuggestions(input, getNames, onChoose) {
+  const list = document.getElementById(input.getAttribute("aria-controls"));
+  let items = [];
+  let active = -1;
+
+  function close() {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    active = -1;
+  }
+
+  function highlight(i) {
+    active = i;
+    [...list.children].forEach((li, n) => li.setAttribute("aria-selected", n === i ? "true" : "false"));
+    if (i >= 0) {
+      input.setAttribute("aria-activedescendant", list.children[i].id);
+      list.children[i].scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function render() {
+    if (document.activeElement !== input) return close();   // only the field being typed in shows a list
+    items = getNames(input.value);
+    // nothing to offer, or the only suggestion is already exactly what's typed
+    if (!items.length || (items.length === 1 && squash(items[0]) === squash(input.value))) return close();
+    const typed = input.value.trim().toLowerCase();
+    list.replaceChildren(...items.map((name, i) => {
+      const li = document.createElement("li");
+      li.id = `${list.id}-${i}`;
+      li.setAttribute("role", "option");
+      li.dataset.name = name;
+      const at = typed ? name.toLowerCase().indexOf(typed) : -1;
+      if (at >= 0) {   // bold the typed part
+        const b = document.createElement("b");
+        b.textContent = name.slice(at, at + typed.length);
+        li.append(name.slice(0, at), b, name.slice(at + typed.length));
+      } else {
+        li.textContent = name;
+      }
+      return li;
+    }));
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    highlight(-1);
+  }
+
+  function choose(name) {
+    input.value = name;
+    close();
+    if (onChoose) onChoose(name);
+  }
+
+  input.addEventListener("input", render);
+  input.addEventListener("focus", render);
+  input.addEventListener("blur", close);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (list.hidden) return render();
+      // cycle through the suggestions and back to "none" (-1, the typed text)
+      let next = active + (e.key === "ArrowDown" ? 1 : -1);
+      if (next >= items.length) next = -1;
+      if (next < -1) next = items.length - 1;
+      highlight(next);
+    } else if (e.key === "Enter" && !list.hidden && active >= 0) {
+      e.preventDefault();   // pick the suggestion instead of submitting the form
+      choose(items[active]);
+    } else if (e.key === "Escape" && !list.hidden) {
+      e.preventDefault();
+      close();
+    }
+  });
+  // mousedown (not click) so the input keeps focus and doesn't close the list first
+  list.addEventListener("mousedown", (e) => {
+    const li = e.target.closest("li");
+    if (!li) return;
+    e.preventDefault();
+    choose(li.dataset.name);
+  });
+}
+
+const modelInput = document.getElementById("model");
+setUpSuggestions(document.getElementById("manufacturer"), makeNames, () => modelInput.focus());
+setUpSuggestions(modelInput, modelNames);
+
 // below this many listings of the same make + model (within 2 model years), estimates get
 // noticeably less accurate, so the note turns into a warning
 const FEW_LISTINGS = 10;
