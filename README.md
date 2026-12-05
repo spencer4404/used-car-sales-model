@@ -8,7 +8,7 @@ Live at **https://carprices.siannantuono.com**.
 - **Backend:** FastAPI + Docker on Fly.io; requests and predictions are logged to Postgres.
 - **Frontend:** plain HTML/CSS/JavaScript on Vercel.
 
-This repo also includes a Jupyter notebook (`model-synthetic.ipynb`) with a model built around synthetic data.
+This repo also includes a Jupyter notebook (`model-synthetic.ipynb`) with a model built around synthetic data. I did this first when I was learning the general flow of training a model.
 
 ---
 
