@@ -203,4 +203,13 @@ meta = {
     "metrics": {"overall": overall, **segments},
 }
 OUT.with_suffix(".json").write_text(json.dumps(meta, indent=2))
+
+# listing counts per make_model and age, over all cleaned cars: the API sums a +/- window of
+# model years to say "Based on N similar listings" (or warn when there are few)
+SIMILAR_WINDOW_YEARS = 2
+counts = X.groupby(["make_model", "age"]).size().reset_index(name="n")
+listing_counts = {"window_years": SIMILAR_WINDOW_YEARS, "counts": {
+    mm: {str(int(a)): int(n) for a, n in zip(grp.age, grp.n)} for mm, grp in counts.groupby("make_model")}}
+OUT.with_name("listing_counts.json").write_text(json.dumps(listing_counts, separators=(",", ":")))
+print("saved listing_counts.json")
 print(f"\nsaved {OUT.name} ({OUT.stat().st_size / 1e6:.1f} MB) + {OUT.with_suffix('.json').name}")

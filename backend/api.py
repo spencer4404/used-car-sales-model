@@ -34,6 +34,15 @@ FEATURES = META["features"]
 SMEAR = META["smear"]
 MODEL_VERSION = META["model_version"]
 RANGE = META["price_range"]
+# listings per make_model and age, from the training data (written by car_price_model.py)
+LISTINGS = json.loads((HERE / "listing_counts.json").read_text())
+
+
+def similar_listings(make_model: str, age: int) -> int:
+    """Training listings of the same make + model within +/- window_years model years."""
+    by_age = LISTINGS["counts"].get(make_model, {})
+    w = LISTINGS["window_years"]
+    return sum(by_age.get(str(a), 0) for a in range(age - w, age + w + 1))
 
 
 def plus_minus(age: int, price: float) -> float:
@@ -75,11 +84,12 @@ class CarInput(BaseModel):
 @app.post("/predict")
 def predict(car: CarInput):
     try:
-        row = pd.DataFrame([build_row(
+        features = build_row(
             car.age, car.odometer, car.manufacturer, car.model, car.trim, car.condition,
             car.fuel, car.drive, car.type, car.paint_color, car.state,
             seller_type="owner",   # the site prices cars for private sellers
-        )])[FEATURES]
+        )
+        row = pd.DataFrame([features])[FEATURES]
 
         # predict and exponentiate the logged value
         pred_log = model.predict(row)
@@ -89,6 +99,7 @@ def predict(car: CarInput):
         raise HTTPException(status_code=500, detail=f"prediction failed: {e}")
     pred = float(np.exp(pred_log)[0] * SMEAR)
     response = {"predicted_price": pred, "plus_minus": plus_minus(car.age, pred),
+                "similar_listings": similar_listings(features["make_model"], car.age),
                 "model_version": MODEL_VERSION}
 
     if conn is None:

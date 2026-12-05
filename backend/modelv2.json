@@ -1,6 +1,6 @@
 {
   "model_version": "v2",
-  "trained_at": "2026-12-05T18:12:08+00:00",
+  "trained_at": "2026-12-05T18:28:23+00:00",
   "sklearn_version": "1.6.1",
   "data": {
     "source": "kaggle austinreese/craigslist-carstrucks-data v11",

@@ -14,7 +14,7 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
   `truck`→`pickup`, `unknown` fill). Training and `api.py` both call `build_row()`, so user input is encoded exactly like
   training data. Also holds the feature list and `MIN_MODEL_YEAR`.
 - `backend/car_price_model.py` — V2 training script (`# %%` cells, also runnable as a script). Writes
-  `backend/modelv2.joblib` (gitignored) + `backend/modelv2.json` (committed: features, smear, version, metrics).
+  `backend/modelv2.joblib` (gitignored) + `backend/modelv2.json` (committed: features, smear, version, metrics, price range) + `backend/listing_counts.json`.
 - `backend/db/create_tables.sql` — `user_input_data` and `predictions` tables.
 - `model-versions/` — frozen snapshots of each shipped model's training script (`modelv1.py` = old RandomForest on 2020
   data; `modelv2.py` = copy of `backend/car_price_model.py` at v2 release). Don't edit; snapshot again for v3.
@@ -46,6 +46,10 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
   "$12,137 ± $2,800". It's looked up in `META["price_range"]`, a table of 70th-percentile errors by age × predicted price,
   computed by the training script on **private-seller** test cars (sparse cells fall back to the age row). Held-out
   coverage ≈ 70%. The frontend hides the ± when the field is missing.
+- Response also has `similar_listings`: training listings of the same `make_model` within ±2 model years, from
+  `backend/listing_counts.json` (written by the training script, committed, copied into the Docker image). The page shows
+  "Based on N similar listings", or a "rough guide" warning below 10 (where error clearly jumps: private-seller median
+  ~25–30% vs ~16–20%). 0 usually means a misspelled or unseen model.
 - `CarInput`: `age`, `odometer`, `manufacturer`, `model` required; `trim`, `condition`, `fuel`, `drive`, `type`,
   `paint_color`, `state` optional (blank → `unknown`). `state` is the only location input; v1's `lat`/`long` are gone
   (pydantic ignores them if an old client sends them; the DB columns remain for historical rows and are left NULL).
@@ -59,7 +63,7 @@ Live at https://carprices.siannantuono.com. The product prices cars for **privat
 - **Frontend**: Vercel serves `frontend/`. Vercel Web Analytics script is injected only off-localhost.
 - **Backend**: Fly.io app `car-price-model` (`backend/fly.toml`), https://car-price-model.fly.dev. Machines auto-stop when idle,
   so the first request after idle is slow (cold start). Deploy from `backend/` with `fly deploy`.
-- `backend/Dockerfile` copies `api.py`, `features.py`, `modelv2.joblib`, `modelv2.json` — the joblib is not in git, so it
+- `backend/Dockerfile` copies `api.py`, `features.py`, `modelv2.joblib`, `modelv2.json`, `listing_counts.json` — the joblib is not in git, so it
   must be trained locally before deploying.
 - `requirements.txt` pins pandas/numpy/scikit-learn to the training venv's versions (the model is a pickle); re-pin if the venv changes.
 - `DATABASE_URL` (Fly secret) enables DB logging. Without it the API still runs (logs a warning) — handy locally.

@@ -1,6 +1,7 @@
 const form = document.getElementById("predict-form");
 const result = document.getElementById("result");
 const range = document.getElementById("range");
+const confidence = document.getElementById("confidence");
 const statusMsg = document.getElementById("status");
 const submitBtn = form.querySelector('button[type="submit"]');
 
@@ -22,6 +23,7 @@ function startThinkingAnimation() {
   let dots = 1;
   statusMsg.textContent = "";
   range.hidden = true;
+  confidence.hidden = true;
   showThinking(dots);
   result.classList.add("loading");
 
@@ -117,6 +119,24 @@ yearInput.addEventListener("invalid", (e) => {
 });
 
 
+// below this many listings of the same make + model (within 2 model years), estimates get
+// noticeably less accurate, so the note turns into a warning
+const FEW_LISTINGS = 10;
+
+function showConfidence(n) {
+  if (!Number.isInteger(n)) return;   // older API versions don't send it
+  const count = n.toLocaleString("en-US");
+  if (n === 0) {
+    confidence.textContent = "No similar listings found. Check the make and model spelling; treat this as a rough guide.";
+  } else if (n < FEW_LISTINGS) {
+    confidence.textContent = `Only ${count} similar listing${n === 1 ? "" : "s"}. Treat this as a rough guide.`;
+  } else {
+    confidence.textContent = `Based on ${count} similar listings`;
+  }
+  confidence.classList.toggle("low", n < FEW_LISTINGS);
+  confidence.hidden = false;
+}
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
 
@@ -164,6 +184,7 @@ form.addEventListener("submit", async (e) => {
       range.textContent = `± $${plusMinus.toLocaleString("en-US")}`;
       range.hidden = false;
     }
+    showConfidence(data.similar_listings);
   } catch (error) {
     result.textContent = "—";
     statusMsg.textContent = "Something went wrong. Please try again.";
